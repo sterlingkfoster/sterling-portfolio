@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sterling Foster</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Instrument+Sans:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --black: #080808;
+      --white: #f2f0eb;
+      --muted: #555;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--black);
+      color: var(--white);
+      font-family: 'Instrument Sans', sans-serif;
+      cursor: none;
+      overflow-x: hidden;
+    }
+
+    /* CURSOR */
+    #cursor {
+      position: fixed;
+      top: -20px;
+      left: -20px;
+      width: 10px;
+      height: 10px;
+      background: #f2f0eb;
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 99999;
+      transform: translate(-50%, -50%);
+      transition: width 0.2s ease, height 0.2s ease, background 0.2s ease, border 0.2s ease;
+    }
+    #cursor.expand {
+      width: 44px;
+      height: 44px;
+      background: transparent;
+      border: 1.5px solid #f2f0eb;
+    }
+
+    .trail {
+      position: fixed;
+      border-radius: 50%;
+      background: #f2f0eb;
+      pointer-events: none;
+      z-index: 99998;
+      transform: translate(-50%, -50%);
+    }
+
+    /* NOISE */
+    .noise {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 200;
+      opacity: 0.035;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+      background-repeat: repeat;
+      background-size: 200px 200px;
+    }
+
+    /* HERO */
+    .hero {
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      transition: opacity 0.1s ease;
+    }
+
+    .hero-name {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: clamp(80px, 16vw, 220px);
+      line-height: 0.88;
+      letter-spacing: 0.08em;
+      text-align: center;
+      color: var(--white);
+      opacity: 0;
+      transform: translateY(40px);
+      animation: fadeUp 1s cubic-bezier(0.16, 1, 0.3, 1) 0.2s forwards;
+      user-select: none;
+    }
+
+    .hero-name.breathing {
+      animation: breathe 6s ease-in-out infinite;
+    }
+
+    .hero-name .word { display: block; }
+
+    .letter {
+      display: inline;
+      transition: text-shadow 0.15s ease;
+      color: var(--white);
+    }
+
+    .hero-sub {
+      margin-top: 48px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      opacity: 0;
+      animation: fadeUp 0.8s cubic-bezier(0.16, 1, 0.3, 1) 0.7s forwards;
+    }
+
+    .hero-role {
+      font-size: 11px;
+      letter-spacing: 0.25em;
+      text-transform: uppercase;
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    .scroll-link {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--white);
+      font-size: 11px;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      font-weight: 500;
+      margin-top: 8px;
+    }
+    .scroll-link:hover .scroll-text { opacity: 0.6; }
+
+    .scroll-line {
+      width: 1px;
+      height: 0;
+      background: var(--white);
+      animation: lineGrow 0.8s cubic-bezier(0.16, 1, 0.3, 1) 1.2s forwards;
+    }
+
+    /* SCRIBBLE */
+    .scribble-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .scribble-svg {
+      position: absolute;
+      top: 55%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 160px;
+      height: 55px;
+      pointer-events: none;
+      overflow: visible;
+    }
+
+    .scribble-path {
+      fill: none;
+      stroke: #f2f0eb;
+      stroke-width: 1.2;
+      stroke-linecap: round;
+      stroke-dasharray: 420;
+      stroke-dashoffset: 420;
+    }
+
+    .scroll-link:hover .scribble-path {
+      animation: drawScribble 0.6s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+    }
+
+    .scroll-text {
+      position: relative;
+      z-index: 1;
+      transition: opacity 0.3s;
+    }
+
+    /* MARQUEE */
+    .marquee-wrap {
+      overflow: hidden;
+      border-top: 1px solid #1a1a1a;
+      border-bottom: 1px solid #1a1a1a;
+      padding: 18px 0;
+      white-space: nowrap;
+    }
+
+    .marquee-track {
+      display: inline-flex;
+      animation: marquee 22s linear infinite;
+    }
+
+    .marquee-text {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 13px;
+      letter-spacing: 0.25em;
+      color: var(--muted);
+      padding-right: 60px;
+    }
+
+    /* CONTENT */
+    .content {
+      min-height: 100vh;
+      padding: 120px 80px;
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    .section-label {
+      font-size: 10px;
+      letter-spacing: 0.3em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 60px;
+      font-weight: 500;
+    }
+
+    .about-text {
+      font-size: clamp(24px, 3vw, 38px);
+      line-height: 1.35;
+      font-weight: 400;
+      max-width: 820px;
+      color: var(--muted);
+      margin-bottom: 120px;
+    }
+
+    .about-text em {
+      font-style: normal;
+      color: var(--white);
+    }
+
+    /* WORK GRID */
+    .work-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 2px;
+      margin-bottom: 120px;
+    }
+
+    .work-item {
+      background: #111;
+      padding: 48px 40px;
+      cursor: none;
+      transition: background 0.3s;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .work-item::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      transition: opacity 0.3s;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+      background-size: 150px 150px;
+      mix-blend-mode: overlay;
+      pointer-events: none;
+    }
+
+    .work-item:hover { background: #161616; }
+    .work-item:hover::before { opacity: 0.15; }
+
+    .work-arrow {
+      position: absolute;
+      right: 40px;
+      top: 50%;
+      transform: translateY(-50%) translateX(20px);
+      opacity: 0;
+      transition: all 0.3s;
+      font-size: 20px;
+      color: var(--white);
+    }
+    .work-item:hover .work-arrow {
+      opacity: 1;
+      transform: translateY(-50%) translateX(0);
+    }
+
+    .work-tag {
+      font-size: 10px;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 16px;
+      font-weight: 500;
+    }
+
+    .work-title {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: clamp(28px, 4vw, 52px);
+      line-height: 1;
+      letter-spacing: 0.06em;
+      margin-bottom: 16px;
+      color: var(--white);
+    }
+
+    .work-desc {
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.6;
+      max-width: 340px;
+    }
+
+    /* INFO ROW */
+    .info-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 2px;
+      border-top: 1px solid #1a1a1a;
+      padding-top: 60px;
+      margin-bottom: 120px;
+    }
+
+    .info-label {
+      font-size: 10px;
+      letter-spacing: 0.25em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 16px;
+      font-weight: 500;
+    }
+
+    .info-value {
+      font-size: 15px;
+      line-height: 1.6;
+      color: var(--muted);
+    }
+
+    /* FOOTER */
+    footer {
+      border-top: 1px solid #1a1a1a;
+      padding: 40px 80px;
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .footer-name {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 22px;
+      letter-spacing: 0.08em;
+    }
+
+    .blink {
+      display: inline-block;
+      animation: blink 1.1s step-end infinite;
+      color: var(--muted);
+      font-weight: 400;
+      margin-left: 2px;
+    }
+
+    .footer-copy {
+      font-size: 11px;
+      color: var(--muted);
+      letter-spacing: 0.1em;
+    }
+
+    /* ANIMATIONS */
+    @keyframes fadeUp {
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes lineGrow {
+      to { height: 48px; }
+    }
+    @keyframes breathe {
+      0%, 100% { opacity: 1; text-shadow: none; }
+      50% { opacity: 0.88; text-shadow: 0 0 40px rgba(242,240,235,0.08); }
+    }
+    @keyframes marquee {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-50%); }
+    }
+    @keyframes drawScribble {
+      to { stroke-dashoffset: 0; }
+    }
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0; }
+    }
+
+    /* RESPONSIVE */
+    @media (max-width: 768px) {
+      .content { padding: 80px 32px; }
+      .work-grid { grid-template-columns: 1fr; }
+      .info-row { grid-template-columns: 1fr; gap: 40px; }
+      footer { padding: 40px 32px; }
+    }
+  
+    /* ACCESSIBILITY */
+    .skip-link{
+      position: absolute;
+      left: 16px;
+      top: 16px;
+      padding: 10px 12px;
+      background: #111;
+      border: 1px solid #2a2a2a;
+      color: var(--white);
+      text-decoration: none;
+      font-size: 12px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      transform: translateY(-140%);
+      transition: transform .2s ease;
+      z-index: 100000;
+    }
+    .skip-link:focus{ transform: translateY(0); outline: none; }
+
+    .work-item[role="link"] { outline: none; }
+    .work-item[role="link"]:focus-visible{
+      box-shadow: 0 0 0 2px rgba(242,240,235,0.35);
+    }
+
+    .info-value a{
+      color: var(--white);
+      text-decoration: none;
+      border-bottom: 1px solid rgba(242,240,235,0.25);
+    }
+    .info-value a:hover{ opacity: 0.7; }
+
+    @media (prefers-reduced-motion: reduce){
+      html { scroll-behavior: auto; }
+      * { animation: none !important; transition: none !important; }
+      body { cursor: auto; }
+      #cursor, .trail { display: none !important; }
+    }
+
+  </style>
+</head>
+<body>
+
+  <a class="skip-link" href="#content">Skip to content</a>
+
+  <div class="noise"></div>
+  <div id="cursor"></div>
+
+  <section class="hero" id="hero">
+    <h1 class="hero-name" id="heroName">
+      <span class="word"><span class="letter">S</span><span class="letter">t</span><span class="letter">e</span><span class="letter">r</span><span class="letter">l</span><span class="letter">i</span><span class="letter">n</span><span class="letter">g</span></span>
+      <span class="word"><span class="letter">F</span><span class="letter">o</span><span class="letter">s</span><span class="letter">t</span><span class="letter">e</span><span class="letter">r</span></span>
+    </h1>
+    <div class="hero-sub">
+      <p class="hero-role">Creative Direction &nbsp;&middot;&nbsp; Brand Strategy &nbsp;&middot;&nbsp; Norman, OK</p>
+      <a href="#content" class="scroll-link">
+        <div class="scroll-line"></div>
+        <div class="scribble-wrap">
+          <svg class="scribble-svg" viewBox="0 0 160 60" xmlns="http://www.w3.org/2000/svg">
+            <path class="scribble-path" d="M30,15 C45,10 70,8 95,9 C115,10 135,14 142,22 C148,30 144,42 132,48 C118,54 95,56 72,55 C50,54 28,50 18,42 C10,36 12,24 22,18 C25,16 28,15 30,15 Z"/>
+          </svg>
+          <span class="scroll-text">show me more</span>
+        </div>
+      </a>
+    </div>
+  </section>
+
+  <div class="marquee-wrap">
+    <div class="marquee-track" id="marqueeTrack">
+      <span class="marquee-text">CREATIVE DIRECTION &nbsp;&middot;&nbsp; BRAND STRATEGY &nbsp;&middot;&nbsp; ADVERTISING &nbsp;&middot;&nbsp; COMMUNITY &nbsp;&middot;&nbsp; UNIVERSITY OF OKLAHOMA &nbsp;&middot;&nbsp; LINDSEY + ASP &nbsp;&middot;&nbsp; CLASS OF 2028 &nbsp;&middot;&nbsp;</span>
+      <span class="marquee-text">CREATIVE DIRECTION &nbsp;&middot;&nbsp; BRAND STRATEGY &nbsp;&middot;&nbsp; ADVERTISING &nbsp;&middot;&nbsp; COMMUNITY &nbsp;&middot;&nbsp; UNIVERSITY OF OKLAHOMA &nbsp;&middot;&nbsp; LINDSEY + ASP &nbsp;&middot;&nbsp; CLASS OF 2028 &nbsp;&middot;&nbsp;</span>
+      <span class="marquee-text">CREATIVE DIRECTION &nbsp;&middot;&nbsp; BRAND STRATEGY &nbsp;&middot;&nbsp; ADVERTISING &nbsp;&middot;&nbsp; COMMUNITY &nbsp;&middot;&nbsp; UNIVERSITY OF OKLAHOMA &nbsp;&middot;&nbsp; LINDSEY + ASP &nbsp;&middot;&nbsp; CLASS OF 2028 &nbsp;&middot;&nbsp;</span>
+      <span class="marquee-text">CREATIVE DIRECTION &nbsp;&middot;&nbsp; BRAND STRATEGY &nbsp;&middot;&nbsp; ADVERTISING &nbsp;&middot;&nbsp; COMMUNITY &nbsp;&middot;&nbsp; UNIVERSITY OF OKLAHOMA &nbsp;&middot;&nbsp; LINDSEY + ASP &nbsp;&middot;&nbsp; CLASS OF 2028 &nbsp;&middot;&nbsp;</span>
+    </div>
+  </div>
+
+  <div class="content" id="content">
+
+    <p class="section-label" data-scramble="About">About</p>
+    <p class="about-text">
+      Advertising student at the University of Oklahoma. <em>Assistant Creative Director</em> at Lindsey + Asp.
+      <em>Director of Internal Recruitment</em> at Gaylord Ambassadors. <em>Resident Advisor.</em>
+      Building things that last &mdash; brands, communities, and work worth remembering.
+    </p>
+
+    <p class="section-label" data-scramble="Selected Work">Selected Work</p>
+    <div class="work-grid">
+      <div class="work-item" role="link" tabindex="0" data-href="work/patch-program.html" aria-label="Open Lindsey + Asp Patch Program project">
+        <span class="work-arrow">&#8594;</span>
+        <p class="work-tag">Brand Strategy</p>
+        <h2 class="work-title">Lindsey + Asp Patch Program</h2>
+        <p class="work-desc">A cumulative identity system turning Lindsey + Asp membership into something wearable and earned.</p>
+      </div>
+      <div class="work-item" role="link" tabindex="0" data-href="work/you-drive.html" aria-label="Open Project Yellow Light project">
+        <span class="work-arrow">&#8594;</span>
+        <p class="work-tag">Advertising</p>
+        <h2 class="work-title">Project Yellow Light</h2>
+        <p class="work-desc">Two billboard concepts exploring different creative approaches to distracted driving.</p>
+      </div>
+      <div class="work-item" role="link" tabindex="0" data-href="work/client-campaigns.html" aria-label="Open Client Campaigns project">
+        <span class="work-arrow">&#8594;</span>
+        <p class="work-tag">Creative Direction</p>
+        <h2 class="work-title">Client Campaigns</h2>
+        <p class="work-desc">Real-world campaign work across branding, visual identity, and pitch development at Lindsey + Asp.</p>
+      </div>
+      <div class="work-item" role="link" tabindex="0" data-href="work/residential-culture.html" aria-label="Open Residential Culture project">
+        <span class="work-arrow">&#8594;</span>
+        <p class="work-tag">Community</p>
+        <h2 class="work-title">Residential Culture</h2>
+        <p class="work-desc">Programming and identity systems for 64 first-year residents at the University of Oklahoma.</p>
+      </div>
+    </div>
+
+    <div class="info-row">
+      <div class="info-block">
+        <p class="info-label">Education</p>
+        <p class="info-value">University of Oklahoma<br>B.A. Advertising, 2028<br>Honors College &middot; 4.0 GPA</p>
+      </div>
+      <div class="info-block">
+        <p class="info-label">Currently</p>
+        <p class="info-value">Assistant Creative Director<br>Lindsey + Asp Student Agency<br>Norman, Oklahoma</p>
+      </div>
+      <div class="info-block">
+        <p class="info-label">Contact</p>
+        <p class="info-value">
+          <a href="mailto:sterling@ou.edu">sterling@ou.edu</a><br>
+          <a href="mailto:sterlingkfoster@gmail.com">sterlingkfoster@gmail.com</a><br><br>
+          <a href="Sterling-Foster-Resume.pdf" target="_blank" rel="noopener">Resume</a>
+        </p>
+      </div>
+    </div>
+
+  </div>
+
+  <footer>
+    <span class="footer-name">Sterling Foster<span class="blink">_</span></span>
+    <span class="footer-copy">&copy; 2026</span>
+  </footer>
+
+  <script>
+    (function() {
+
+      var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      if (!reduceMotion) {
+
+      // CURSOR
+            var cursor = document.getElementById('cursor');
+            var mouseX = -20, mouseY = -20;
+      
+            document.addEventListener('mousemove', function(e) {
+              mouseX = e.clientX;
+              mouseY = e.clientY;
+              cursor.style.left = mouseX + 'px';
+              cursor.style.top = mouseY + 'px';
+              updateGlow(mouseX, mouseY);
+            });
+      
+            document.querySelectorAll('a, .work-item').forEach(function(el) {
+              el.addEventListener('mouseenter', function() { cursor.classList.add('expand'); });
+              el.addEventListener('mouseleave', function() { cursor.classList.remove('expand'); });
+            });
+      
+            // TRAIL
+            var trailCount = 8;
+            var trails = [];
+            var positions = [];
+            for (var i = 0; i < trailCount; i++) {
+              var dot = document.createElement('div');
+              dot.className = 'trail';
+              dot.style.width = (4 - i * 0.3) + 'px';
+              dot.style.height = (4 - i * 0.3) + 'px';
+              dot.style.opacity = '0';
+              dot.style.top = '-20px';
+              dot.style.left = '-20px';
+              document.body.appendChild(dot);
+              trails.push(dot);
+              positions.push({ x: -20, y: -20 });
+            }
+      
+            function animateTrail() {
+              positions.unshift({ x: mouseX, y: mouseY });
+              if (positions.length > trailCount + 1) positions.pop();
+              for (var k = 0; k < trailCount; k++) {
+                var p = positions[Math.min(k + 1, positions.length - 1)];
+                trails[k].style.left = p.x + 'px';
+                trails[k].style.top = p.y + 'px';
+                trails[k].style.opacity = String((1 - k / trailCount) * 0.25);
+              }
+              requestAnimationFrame(animateTrail);
+            }
+            animateTrail();
+      
+            // LETTER GLOW
+            var letters = document.querySelectorAll('.letter');
+            var glowRadius = 90;
+      
+            function updateGlow(mx, my) {
+              for (var l = 0; l < letters.length; l++) {
+                var r = letters[l].getBoundingClientRect();
+                var cx = r.left + r.width / 2;
+                var cy = r.top + r.height / 2;
+                var dist = Math.sqrt((mx - cx) * (mx - cx) + (my - cy) * (my - cy));
+                var intensity = Math.max(0, 1 - dist / glowRadius);
+                if (intensity > 0.1) {
+                  letters[l].style.textShadow =
+                    '0 0 ' + (intensity * 80) + 'px rgba(242,240,235,' + (intensity * 0.9) + '),' +
+                    '0 0 ' + (intensity * 30) + 'px rgba(242,240,235,' + (intensity * 0.6) + ')';
+                } else {
+                  letters[l].style.textShadow = 'none';
+                }
+              }
+            }
+      
+            // BREATHING
+            setTimeout(function() {
+              var hn = document.getElementById('heroName');
+              if (hn) hn.classList.add('breathing');
+            }, 1400);
+      
+            // SCROLL
+            var hero = document.getElementById('hero');
+            var track = document.getElementById('marqueeTrack');
+            var lastY = 0, lastT = Date.now();
+      
+            window.addEventListener('scroll', function() {
+              var y = window.scrollY;
+              var vh = window.innerHeight;
+              hero.style.opacity = String(Math.max(0, Math.min(1, 1 - y / (vh * 0.6))));
+      
+              var now = Date.now();
+              var dt = Math.max(now - lastT, 16);
+              var vel = Math.abs(y - lastY) / dt;
+              lastY = y; lastT = now;
+      
+              if (vel > 2) track.style.animationDuration = Math.max(14, 22 - vel * 1.5) + 's';
+              clearTimeout(window._mq);
+              window._mq = setTimeout(function() { track.style.animationDuration = '22s'; }, 500);
+            });
+      
+            
+      }
+
+      // SCRAMBLE
+      var chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ!@#$%&';
+      var done = [];
+
+      function scramble(el, text) {
+        var iter = 0;
+        var max = text.length * 3;
+        var iv = setInterval(function() {
+          el.textContent = text.split('').map(function(ch, idx) {
+            if (ch === ' ') return ' ';
+            if (idx < Math.floor(iter / 3)) return ch;
+            return chars[Math.floor(Math.random() * chars.length)];
+          }).join('');
+          iter++;
+          if (iter >= max) { el.textContent = text; clearInterval(iv); }
+        }, 30);
+      }
+
+      var observer = new IntersectionObserver(function(entries) {
+        entries.forEach(function(entry) {
+          if (entry.isIntersecting && done.indexOf(entry.target) === -1) {
+            done.push(entry.target);
+            scramble(entry.target, entry.target.getAttribute('data-scramble'));
+          }
+        });
+      }, { threshold: 0.5 });
+
+      document.querySelectorAll('[data-scramble]').forEach(function(el) {
+        observer.observe(el);
+      });
+
+    })();
+ 
+      // WORK ITEMS: click + keyboard navigation
+      document.querySelectorAll('.work-item[role="link"]').forEach(function(card){
+        function go(){
+          var href = card.getAttribute('data-href');
+          if (href && href !== '#') window.location.href = href;
+        }
+        card.addEventListener('click', go);
+        card.addEventListener('keydown', function(e){
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); }
+        });
+      });
+
+ </script>
+
+</body>
+</html>
